@@ -203,13 +203,13 @@ The document title stays with each chunk. Without it, a section called "Booking"
 
 ### Step 3.2: Try it
 
-`node -e` runs a line of code without a file. Here it calls your function with a tiny document:
+`node -e` runs a line of code without a file. Here it calls your function with a tiny document that has two sections:
 
 ```bash
-node -e "import('./src/chunk.js').then(m => console.log(m.chunkMarkdown('# Tools\n\n## Loans\n\nFive days.', 'tools.md')))"
+node -e "import('./src/chunk.js').then(m => console.log(m.chunkMarkdown('# Tools\n\n## Loans\n\nFive days.\n\n## Damage\n\nTell us.', 'tools.md')))"
 ```
 
-> **Verify:** You see one object with the title `Tools - Loans` and the text `Five days.`
+> **Verify:** You see a list of two objects, one per section. Their titles are `Tools - Loans` and `Tools - Damage`, and each has only its own text.
 
 ---
 

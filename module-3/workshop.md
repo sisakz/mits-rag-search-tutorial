@@ -12,6 +12,8 @@ Ask questions in the browser and open the sources behind each answer.
 
 ### Step 1.1: Create `public/index.html`
 
+The page has three parts: a form for the question, a place for the answer, and a list of sources. The list stays hidden until there is something to show.
+
 ```html
 <!doctype html>
 <html lang="en">
@@ -49,6 +51,8 @@ Ask questions in the browser and open the sources behind each answer.
 `role="status"` lets screen readers announce the answer when it arrives.
 
 ### Step 1.2: Create `public/style.css`
+
+This file only sets the look of the page. Copy it now, and change it later as you like.
 
 ```css
 * {
@@ -152,10 +156,13 @@ npm install express
 
 ### Step 2.2: Create `src/server.js`
 
+The page must not call the model directly, because every visitor could then read your API key. The server stands between them and keeps the key. In this first version, it only sends the files of your page to the browser.
+
 ```js
 import express from 'express'
 
 const app = express()
+// Sends the files of the "public" folder to the browser.
 app.use(express.static('public'))
 
 // 127.0.0.1: only this computer can open the page.
@@ -193,14 +200,19 @@ npm start
 
 ### Step 3.1: Replace `src/server.js`
 
+An API endpoint is an address that a program calls, not a person. The page will send the question to `/api/ask` and get the answer and its sources back as JSON.
+
 ```js
 import express from 'express'
 import { ask } from './rag.js'
 
 const app = express()
+// Sends the files of the "public" folder to the browser.
 app.use(express.static('public'))
+// Turns incoming JSON into an object: req.body.
 app.use(express.json())
 
+// The page sends its question here.
 app.post('/api/ask', async (req, res) => {
   const question = String(req.body?.question ?? '').trim()
   if (!question || question.length > 500) {
@@ -243,6 +255,13 @@ await (await fetch('/api/ask', {
 
 ### Step 4.1: Create `public/app.js`
 
+This code runs in the browser. When you click **Ask**, it does four things:
+
+1. Shows that the search is running.
+2. Sends the question to `/api/ask`.
+3. Shows the answer, or an error message.
+4. Lists the sources, which you can open one by one.
+
 ```js
 const form = document.querySelector('#ask-form')
 const button = form.querySelector('button')
@@ -251,6 +270,7 @@ const sources = document.querySelector('#sources')
 const sourceList = document.querySelector('#source-list')
 
 form.addEventListener('submit', async (event) => {
+  // Stay on the page: by default, the browser would reload it.
   event.preventDefault()
   button.disabled = true
   sources.hidden = true
@@ -263,6 +283,7 @@ form.addEventListener('submit', async (event) => {
       body: JSON.stringify({ question: form.question.value }),
     })
     const result = await response.json()
+    // The server sends either an answer or an error.
     answer.textContent = result.answer ?? result.error
     showSources(result.sources ?? [])
   } catch {
@@ -272,6 +293,7 @@ form.addEventListener('submit', async (event) => {
   }
 })
 
+// Creates one block per source. A click on its title opens the passage.
 function showSources(list) {
   sourceList.replaceChildren(
     ...list.map(({ number, title, text, source }) => {

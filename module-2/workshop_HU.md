@@ -12,6 +12,8 @@ Kapj rövid, forráshivatkozásos válaszokat a tudásbázisból, és elutasít�
 
 ### 1.1. lépés: Az `src/llm.js` bővítése
 
+Az új `chat()` függvény két szöveget küld a nyelvi modellnek, és visszaadja a válaszát. A `system` szövegben vannak a szabályok, a `user` szövegben a kérdés.
+
 Cseréld le a fájl tartalmát. Ami új: a `CHAT_MODEL` és a `REASONING_EFFORT` sora, és a `chat()` függvény a végén.
 
 ```js
@@ -47,6 +49,7 @@ export async function chat(system, user) {
       { role: 'system', content: system },
       { role: 'user', content: user },
     ],
+    // Only sent if it is set in .env.
     ...(REASONING_EFFORT && { reasoning_effort: REASONING_EFFORT }),
   })
   return response.choices[0].message.content?.trim() ?? ''
@@ -54,6 +57,8 @@ export async function chat(system, user) {
 ```
 
 ### 1.2. lépés: Kérdezz források nélkül
+
+Először nézd meg, mit mond a modell a dokumentumaid nélkül:
 
 ```bash
 node --env-file=.env -e "import('./src/llm.js').then(async m => console.log(await m.chat('Be brief.', 'How much is the Student plan at Harbor Lane Makerspace?')))"
@@ -66,6 +71,12 @@ node --env-file=.env -e "import('./src/llm.js').then(async m => console.log(awai
 ## 2. feladat: A prompt összeállítása
 
 ### 2.1. lépés: Az `src/rag.js` létrehozása
+
+Ez a fájl az alkalmazás lényege. A `SYSTEM_PROMPT` tartalmazza a modellnek szóló szabályokat. Az `ask` függvény három lépésben válaszol meg egy kérdést:
+
+1. Megkeresi a legközelebbi szövegrészeket.
+2. Megszámozza őket, hogy a modell hivatkozhasson rájuk.
+3. Elküldi a modellnek a szabályokat, a szövegrészeket és a kérdést.
 
 ```js
 import { chat, embedQuery } from './llm.js'
@@ -82,11 +93,14 @@ Rules:
 - Be brief and answer in the language of the question. Write plain text, no Markdown.`
 
 export async function ask(question) {
+  // 1. Search: find the passages closest to the question.
   const passages = await searchChunks(await embedQuery(question))
+  // 2. Number the passages, so the model can cite them: "[1] title, text".
   const context = passages
     .map(({ title, text }, index) => `[${index + 1}] ${title}\n${text}`)
     .join('\n\n')
 
+  // 3. Ask the model: the rules first, then the passages and the question.
   const answer = await chat(SYSTEM_PROMPT, `Passages:\n\n${context}\n\nQuestion: ${question}`)
   return { answer, sources: [] }
 }
@@ -96,9 +110,12 @@ Ez a RAG teljes alapötlete: keress, illeszd a találatokat a promptba, kérdezz
 
 ### 2.2. lépés: Az `src/ask.js` létrehozása
 
+Ez a kis program a terminálból veszi a kérdésedet, és kiírja a választ a forrásaival. A források listája még üres. A 3. feladatban töltöd fel.
+
 ```js
 import { ask } from './rag.js'
 
+// Everything after the command is the question.
 const { answer, sources } = await ask(process.argv.slice(2).join(' '))
 
 console.log(`\n${answer}\n`)
@@ -136,19 +153,28 @@ A prompt kérés, nem garancia. Döntse el a kód, hogy mit lát a felhasználó
 
 ### 3.1. lépés: A hivatkozások kiolvasása
 
-Add hozzá ezt a függvényt az `src/rag.js` végéhez:
+Ez a függvény összegyűjti a válaszból a szövegrészek számait. Az első sora egy példát mutat. Add hozzá az `src/rag.js` végéhez:
 
 ```js
 // "Open until 21:00 [2]. Closed on Monday [1, 2]." -> [1, 2]
+// The pattern finds numbers in square brackets.
 function citedNumbers(answer) {
   const numbers = [...answer.matchAll(/\[(\d+(?:\s*,\s*\d+)*)\]/g)].flatMap((match) =>
     match[1].split(',').map(Number),
   )
+  // A Set keeps each number only once.
   return [...new Set(numbers)].sort((a, b) => a - b)
 }
 ```
 
 ### 3.2. lépés: A hivatkozás nélküli válaszok elutasítása
+
+A felhasználó csak akkor látja a választ, ha az két ellenőrzésen is átmegy:
+
+- Van benne legalább egy hivatkozás.
+- Minden hivatkozott szám létező szövegrészhez tartozik.
+
+Egyébként egy rögzített elutasítást kap.
 
 Az `src/rag.js` fájlban add hozzá ezt a sort az importok alá:
 
@@ -160,15 +186,19 @@ Ezután cseréld le az `ask` függvényt:
 
 ```js
 export async function ask(question) {
+  // 1. Search: find the passages closest to the question.
   const passages = await searchChunks(await embedQuery(question))
+  // 2. Number the passages, so the model can cite them: "[1] title, text".
   const context = passages
     .map(({ title, text }, index) => `[${index + 1}] ${title}\n${text}`)
     .join('\n\n')
 
+  // 3. Ask the model: the rules first, then the passages and the question.
   const answer = await chat(SYSTEM_PROMPT, `Passages:\n\n${context}\n\nQuestion: ${question}`)
   const cited = citedNumbers(answer)
 
   // Do not trust the prompt alone: no valid citation means no answer.
+  // A citation is valid if a passage with that number exists.
   const grounded = cited.length > 0 && cited.every((number) => passages[number - 1])
   if (answer.includes('NOT_FOUND') || !grounded) {
     return { answer: NO_ANSWER, sources: [] }
@@ -197,6 +227,8 @@ npm run ask "Can I cut PVC with the laser?"
 
 A modellek nem mindig ugyanúgy válaszolnak, ezért minden módosítás után tesztelj egy rögzített kérdéssorral.
 
+Minden tesztnek van egy kérdése (`question`) és egy elvárt szövege (`expected`), amelynek szerepelnie kell a válaszban. A `null` azt jelenti, hogy a rendszernek el kell utasítania a kérdést, mert a dokumentumokban nincs rá válasz.
+
 ```js
 import { ask, NO_ANSWER } from './rag.js'
 
@@ -219,6 +251,7 @@ for (const { question, expected } of cases) {
 }
 
 console.log(`\n${passed}/${cases.length} passed`)
+// Exit code 1 tells other tools that the check failed.
 process.exitCode = passed === cases.length ? 0 : 1
 ```
 

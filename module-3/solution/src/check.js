@@ -19,4 +19,5 @@ for (const { question, expected } of cases) {
 }
 
 console.log(`\n${passed}/${cases.length} passed`)
+// Exit code 1 tells other tools that the check failed.
 process.exitCode = passed === cases.length ? 0 : 1

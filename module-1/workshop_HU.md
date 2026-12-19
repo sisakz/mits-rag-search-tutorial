@@ -203,13 +203,13 @@ A dokumentum címe minden szövegrésznél megmarad. Enélkül a „Booking” (
 
 ### 3.2. lépés: Próbáld ki
 
-A `node -e` fájl nélkül futtat egy sor kódot. Itt egy apró dokumentummal hívja meg a függvényedet:
+A `node -e` fájl nélkül futtat egy sor kódot. Itt egy apró, két szakaszból álló dokumentummal hívja meg a függvényedet:
 
 ```bash
-node -e "import('./src/chunk.js').then(m => console.log(m.chunkMarkdown('# Tools\n\n## Loans\n\nFive days.', 'tools.md')))"
+node -e "import('./src/chunk.js').then(m => console.log(m.chunkMarkdown('# Tools\n\n## Loans\n\nFive days.\n\n## Damage\n\nTell us.', 'tools.md')))"
 ```
 
-> **Ellenőrzés:** Egy objektumot látsz, a címe `Tools - Loans`, a szövege `Five days.`
+> **Ellenőrzés:** Két objektumból álló listát látsz, szakaszonként egyet. A címük `Tools - Loans` és `Tools - Damage`, és mindegyikben csak a saját szövege szerepel.
 
 ---
 

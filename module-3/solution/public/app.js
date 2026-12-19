@@ -5,6 +5,7 @@ const sources = document.querySelector('#sources')
 const sourceList = document.querySelector('#source-list')
 
 form.addEventListener('submit', async (event) => {
+  // Stay on the page: by default, the browser would reload it.
   event.preventDefault()
   button.disabled = true
   sources.hidden = true
@@ -17,6 +18,7 @@ form.addEventListener('submit', async (event) => {
       body: JSON.stringify({ question: form.question.value }),
     })
     const result = await response.json()
+    // The server sends either an answer or an error.
     answer.textContent = result.answer ?? result.error
     showSources(result.sources ?? [])
   } catch {
@@ -26,6 +28,7 @@ form.addEventListener('submit', async (event) => {
   }
 })
 
+// Creates one block per source. A click on its title opens the passage.
 function showSources(list) {
   sourceList.replaceChildren(
     ...list.map(({ number, title, text, source }) => {

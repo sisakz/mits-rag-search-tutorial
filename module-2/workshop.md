@@ -12,6 +12,8 @@ Get short, cited answers from the knowledge base, and a refusal when it has no a
 
 ### Step 1.1: Extend `src/llm.js`
 
+The new `chat()` function sends two texts to the language model and returns its reply. The `system` text holds the rules, the `user` text holds the question.
+
 Replace the file. New: the line with `CHAT_MODEL` and `REASONING_EFFORT`, and the `chat()` function at the end.
 
 ```js
@@ -47,6 +49,7 @@ export async function chat(system, user) {
       { role: 'system', content: system },
       { role: 'user', content: user },
     ],
+    // Only sent if it is set in .env.
     ...(REASONING_EFFORT && { reasoning_effort: REASONING_EFFORT }),
   })
   return response.choices[0].message.content?.trim() ?? ''
@@ -54,6 +57,8 @@ export async function chat(system, user) {
 ```
 
 ### Step 1.2: Ask without any sources
+
+First, see what the model says without your documents:
 
 ```bash
 node --env-file=.env -e "import('./src/llm.js').then(async m => console.log(await m.chat('Be brief.', 'How much is the Student plan at Harbor Lane Makerspace?')))"
@@ -66,6 +71,12 @@ node --env-file=.env -e "import('./src/llm.js').then(async m => console.log(awai
 ## Task 2: Build the Prompt
 
 ### Step 2.1: Create `src/rag.js`
+
+This file is the heart of the app. `SYSTEM_PROMPT` holds the rules for the model. The `ask` function answers a question in three steps:
+
+1. Find the closest passages.
+2. Number them, so the model can refer to them.
+3. Send the rules, the passages and the question to the model.
 
 ```js
 import { chat, embedQuery } from './llm.js'
@@ -82,11 +93,14 @@ Rules:
 - Be brief and answer in the language of the question. Write plain text, no Markdown.`
 
 export async function ask(question) {
+  // 1. Search: find the passages closest to the question.
   const passages = await searchChunks(await embedQuery(question))
+  // 2. Number the passages, so the model can cite them: "[1] title, text".
   const context = passages
     .map(({ title, text }, index) => `[${index + 1}] ${title}\n${text}`)
     .join('\n\n')
 
+  // 3. Ask the model: the rules first, then the passages and the question.
   const answer = await chat(SYSTEM_PROMPT, `Passages:\n\n${context}\n\nQuestion: ${question}`)
   return { answer, sources: [] }
 }
@@ -96,9 +110,12 @@ This is the whole idea of RAG: search, paste the results into the prompt, ask.
 
 ### Step 2.2: Create `src/ask.js`
 
+This small program takes your question from the terminal and prints the answer with its sources. The list of sources is still empty. You fill it in Task 3.
+
 ```js
 import { ask } from './rag.js'
 
+// Everything after the command is the question.
 const { answer, sources } = await ask(process.argv.slice(2).join(' '))
 
 console.log(`\n${answer}\n`)
@@ -136,19 +153,28 @@ A prompt is a request, not a guarantee. Let the code decide what the user sees.
 
 ### Step 3.1: Read the citations
 
-Add this function to the end of `src/rag.js`:
+This function collects the passage numbers from the answer. Its first line shows an example. Add it to the end of `src/rag.js`:
 
 ```js
 // "Open until 21:00 [2]. Closed on Monday [1, 2]." -> [1, 2]
+// The pattern finds numbers in square brackets.
 function citedNumbers(answer) {
   const numbers = [...answer.matchAll(/\[(\d+(?:\s*,\s*\d+)*)\]/g)].flatMap((match) =>
     match[1].split(',').map(Number),
   )
+  // A Set keeps each number only once.
   return [...new Set(numbers)].sort((a, b) => a - b)
 }
 ```
 
 ### Step 3.2: Refuse uncited answers
+
+The user sees an answer only if it passes two checks:
+
+- It has at least one citation.
+- Every cited number belongs to a real passage.
+
+Otherwise the user gets a fixed refusal.
 
 In `src/rag.js`, add this line below the imports:
 
@@ -160,15 +186,19 @@ Then replace the `ask` function:
 
 ```js
 export async function ask(question) {
+  // 1. Search: find the passages closest to the question.
   const passages = await searchChunks(await embedQuery(question))
+  // 2. Number the passages, so the model can cite them: "[1] title, text".
   const context = passages
     .map(({ title, text }, index) => `[${index + 1}] ${title}\n${text}`)
     .join('\n\n')
 
+  // 3. Ask the model: the rules first, then the passages and the question.
   const answer = await chat(SYSTEM_PROMPT, `Passages:\n\n${context}\n\nQuestion: ${question}`)
   const cited = citedNumbers(answer)
 
   // Do not trust the prompt alone: no valid citation means no answer.
+  // A citation is valid if a passage with that number exists.
   const grounded = cited.length > 0 && cited.every((number) => passages[number - 1])
   if (answer.includes('NOT_FOUND') || !grounded) {
     return { answer: NO_ANSWER, sources: [] }
@@ -197,6 +227,8 @@ npm run ask "Can I cut PVC with the laser?"
 
 Models do not always answer the same way, so test with a fixed set of questions after every change.
 
+Each test has a `question` and an `expected` text that the answer must contain. `null` means that the system must refuse, because the documents have no answer.
+
 ```js
 import { ask, NO_ANSWER } from './rag.js'
 
@@ -219,6 +251,7 @@ for (const { question, expected } of cases) {
 }
 
 console.log(`\n${passed}/${cases.length} passed`)
+// Exit code 1 tells other tools that the check failed.
 process.exitCode = passed === cases.length ? 0 : 1
 ```
 

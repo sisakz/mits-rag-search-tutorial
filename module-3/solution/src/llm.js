@@ -30,6 +30,7 @@ export async function chat(system, user) {
       { role: 'system', content: system },
       { role: 'user', content: user },
     ],
+    // Only sent if it is set in .env.
     ...(REASONING_EFFORT && { reasoning_effort: REASONING_EFFORT }),
   })
   return response.choices[0].message.content?.trim() ?? ''

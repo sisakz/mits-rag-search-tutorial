@@ -14,15 +14,19 @@ Rules:
 - Be brief and answer in the language of the question. Write plain text, no Markdown.`
 
 export async function ask(question) {
+  // 1. Search: find the passages closest to the question.
   const passages = await searchChunks(await embedQuery(question))
+  // 2. Number the passages, so the model can cite them: "[1] title, text".
   const context = passages
     .map(({ title, text }, index) => `[${index + 1}] ${title}\n${text}`)
     .join('\n\n')
 
+  // 3. Ask the model: the rules first, then the passages and the question.
   const answer = await chat(SYSTEM_PROMPT, `Passages:\n\n${context}\n\nQuestion: ${question}`)
   const cited = citedNumbers(answer)
 
   // Do not trust the prompt alone: no valid citation means no answer.
+  // A citation is valid if a passage with that number exists.
   const grounded = cited.length > 0 && cited.every((number) => passages[number - 1])
   if (answer.includes('NOT_FOUND') || !grounded) {
     return { answer: NO_ANSWER, sources: [] }
@@ -34,9 +38,11 @@ export async function ask(question) {
 }
 
 // "Open until 21:00 [2]. Closed on Monday [1, 2]." -> [1, 2]
+// The pattern finds numbers in square brackets.
 function citedNumbers(answer) {
   const numbers = [...answer.matchAll(/\[(\d+(?:\s*,\s*\d+)*)\]/g)].flatMap((match) =>
     match[1].split(',').map(Number),
   )
+  // A Set keeps each number only once.
   return [...new Set(numbers)].sort((a, b) => a - b)
 }

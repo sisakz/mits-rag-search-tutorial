@@ -12,6 +12,8 @@ Kérdezz a böngészőben, és nyisd meg az egyes válaszok mögötti forrásoka
 
 ### 1.1. lépés: A `public/index.html` létrehozása
 
+Az oldalnak három része van: egy űrlap a kérdésnek, egy hely a válasznak és a források listája. A lista rejtve marad, amíg nincs mit mutatni.
+
 ```html
 <!doctype html>
 <html lang="en">
@@ -49,6 +51,8 @@ Kérdezz a böngészőben, és nyisd meg az egyes válaszok mögötti forrásoka
 A `role="status"` révén a képernyőolvasók felolvashatják a választ, amikor megérkezik.
 
 ### 1.2. lépés: A `public/style.css` létrehozása
+
+Ez a fájl csak az oldal megjelenését állítja be. Most másold be, később tetszés szerint átalakíthatod.
 
 ```css
 * {
@@ -152,10 +156,13 @@ npm install express
 
 ### 2.2. lépés: Az `src/server.js` létrehozása
 
+Az oldal nem hívhatja közvetlenül a modellt, mert így bármelyik látogató kiolvashatná az API-kulcsodat. A szerver a kettő között áll, és nála marad a kulcs. Ez az első változat még csak az oldalad fájljait küldi el a böngészőnek.
+
 ```js
 import express from 'express'
 
 const app = express()
+// Sends the files of the "public" folder to the browser.
 app.use(express.static('public'))
 
 // 127.0.0.1: only this computer can open the page.
@@ -193,14 +200,19 @@ npm start
 
 ### 3.1. lépés: Az `src/server.js` lecserélése
 
+Az API-végpont olyan cím, amelyet nem ember, hanem program hív meg. Az oldal ide küldi majd a kérdést: `/api/ask`. A választ és a forrásait JSON formátumban kapja vissza.
+
 ```js
 import express from 'express'
 import { ask } from './rag.js'
 
 const app = express()
+// Sends the files of the "public" folder to the browser.
 app.use(express.static('public'))
+// Turns incoming JSON into an object: req.body.
 app.use(express.json())
 
+// The page sends its question here.
 app.post('/api/ask', async (req, res) => {
   const question = String(req.body?.question ?? '').trim()
   if (!question || question.length > 500) {
@@ -243,6 +255,13 @@ await (await fetch('/api/ask', {
 
 ### 4.1. lépés: A `public/app.js` létrehozása
 
+Ez a kód a böngészőben fut. Amikor az **Ask** gombra kattintasz, négy dolgot csinál:
+
+1. Jelzi, hogy folyamatban van a keresés.
+2. Elküldi a kérdést ide: `/api/ask`.
+3. Megjeleníti a választ vagy egy hibaüzenetet.
+4. Kilistázza a forrásokat, amelyeket egyenként megnyithatsz.
+
 ```js
 const form = document.querySelector('#ask-form')
 const button = form.querySelector('button')
@@ -251,6 +270,7 @@ const sources = document.querySelector('#sources')
 const sourceList = document.querySelector('#source-list')
 
 form.addEventListener('submit', async (event) => {
+  // Stay on the page: by default, the browser would reload it.
   event.preventDefault()
   button.disabled = true
   sources.hidden = true
@@ -263,6 +283,7 @@ form.addEventListener('submit', async (event) => {
       body: JSON.stringify({ question: form.question.value }),
     })
     const result = await response.json()
+    // The server sends either an answer or an error.
     answer.textContent = result.answer ?? result.error
     showSources(result.sources ?? [])
   } catch {
@@ -272,6 +293,7 @@ form.addEventListener('submit', async (event) => {
   }
 })
 
+// Creates one block per source. A click on its title opens the passage.
 function showSources(list) {
   sourceList.replaceChildren(
     ...list.map(({ number, title, text, source }) => {
