@@ -22,36 +22,34 @@ Másold a modul [`assets/knowledge`](./assets/knowledge) mappáját a projektedb
 
 ### 1.3. lépés: A `package.json` létrehozása
 
-```json
-{
-  "name": "knowledge-search",
-  "version": "1.0.0",
-  "private": true,
-  "type": "module",
-  "engines": {
-    "node": ">=22"
-  },
-  "scripts": {
-    "ingest": "node --env-file=.env src/ingest.js",
-    "search": "node --env-file=.env src/search.js"
-  },
-  "dependencies": {
-    "@lancedb/lancedb": "^0.42.1",
-    "openai": "^7.79.0"
-  }
-}
+```bash
+npm init -y
 ```
 
-Az `--env-file=.env` betölti a beállításaidat, így ehhez nem kell külön csomag.
+A `package.json` írja le a projektedet: a nevét, a parancsait és a szükséges csomagokat. A `-y` elfogadja az alapértelmezett válaszokat.
+
+Nyisd meg a fájlt, és írd át a `type` értékét erre: `module`.
+
+```json
+"type": "module"
+```
+
+Így a Node.js érti az `import` és `export` utasításokat, amelyeket a kurzus minden fájlja használ. Az alapértelmezett `commonjs` a régebbi, `require()` alapú megoldás.
+
+> **Ellenőrzés:** Az `npm pkg get type` eredménye `"module"`. Ha a te npm-verziód nem hozott létre `type` sort, az `npm pkg set type=module` paranccsal adhatod hozzá.
 
 ### 1.4. lépés: A csomagok telepítése
 
+Két csomagra van szükséged:
+
+- Az `openai` küldi el a szövegeidet és a kérdéseidet a modelleknek. A Gemini és az Ollama is elfogadja az OpenAI kérésformátumát, ezért mindkettőhöz elég ez az egy csomag.
+- A `@lancedb/lancedb` a vektoradatbázis. Tárolja a vektorokat, és megkeresi a legközelebbieket. Az adatai egy mappában vannak, így nem kell hozzá szervert futtatni.
+
 ```bash
-npm install
+npm install openai @lancedb/lancedb
 ```
 
-- Az `openai` kommunikál a modellekkel. A Gemini és az Ollama ugyanazt a kérésformátumot fogadja, ezért mindkettőhöz elég egy kliens.
-- A `@lancedb/lancedb` a vektoradatbázis. Egy mappában tárolja az adatait, így nem kell hozzá szervert futtatni.
+Az npm letölti őket a `node_modules` mappába, és felveszi őket a `package.json` fájl `dependencies` részébe.
 
 > **Ellenőrzés:** Az `npm ls` mindkét csomagot kilistázza. A telepítőszkriptekre (install scripts) vonatkozó figyelmeztetésekkel nem kell foglalkoznod.
 
@@ -223,6 +221,8 @@ Az előtagok (`title: ... | text: ...` és `task: search result | query: ...`) a
 node --env-file=.env -e "import('./src/llm.js').then(async m => console.log((await m.embedQuery('When are you open?')).slice(0, 5)))"
 ```
 
+Az `--env-file=.env` betölti a beállításaidat a `.env` fájlból, így ehhez nem kell külön csomag.
+
 > **Ellenőrzés:** Öt számot látsz: ez az első vektorod eleje.
 
 | Probléma | Megoldás |
@@ -293,6 +293,16 @@ console.log(`Saved ${rows.length} chunks, ${rows[0].vector.length} numbers per v
 
 ### 5.3. lépés: Az index felépítése
 
+A script egy hosszabb parancs rövid neve. A `package.json` fájlban cseréld le a minta `test` scriptet erre: `ingest`.
+
+```json
+"scripts": {
+  "ingest": "node --env-file=.env src/ingest.js"
+},
+```
+
+Futtasd:
+
 ```bash
 npm run ingest
 ```
@@ -314,6 +324,17 @@ for (const { distance, title, source } of results) {
 ```
 
 ### 5.5. lépés: Keress
+
+Add hozzá a `search` scriptet. Figyelj a vesszőre az `ingest` sor végén:
+
+```json
+"scripts": {
+  "ingest": "node --env-file=.env src/ingest.js",
+  "search": "node --env-file=.env src/search.js"
+},
+```
+
+Futtasd egy kérdéssel:
 
 ```bash
 npm run search "Can I bring a friend?"

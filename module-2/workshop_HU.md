@@ -105,16 +105,15 @@ for (const { number, title, source } of sources) {
 }
 ```
 
-### 2.3. lépés: A parancsok hozzáadása
+### 2.3. lépés: Az `ask` script hozzáadása
 
-A `package.json` fájlban cseréld le a `scripts` részt:
+A `package.json` fájlban add hozzá az `ask` sort a `scripts` részhez:
 
 ```json
 "scripts": {
   "ingest": "node --env-file=.env src/ingest.js",
   "search": "node --env-file=.env src/search.js",
-  "ask": "node --env-file=.env src/ask.js",
-  "check": "node --env-file=.env src/check.js"
+  "ask": "node --env-file=.env src/ask.js"
 },
 ```
 
@@ -222,6 +221,17 @@ process.exitCode = passed === cases.length ? 0 : 1
 ```
 
 ### 4.2. lépés: Futtasd
+
+A `package.json` fájlban add hozzá a `check` sort a `scripts` részhez:
+
+```json
+"scripts": {
+  "ingest": "node --env-file=.env src/ingest.js",
+  "search": "node --env-file=.env src/search.js",
+  "ask": "node --env-file=.env src/ask.js",
+  "check": "node --env-file=.env src/check.js"
+},
+```
 
 ```bash
 npm run check

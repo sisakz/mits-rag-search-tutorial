@@ -144,6 +144,8 @@ summary {
 
 ### 2.1. lépés: Az Express telepítése
 
+Az `express` egy kis webszerver-csomag. Elküldi az oldaladat a böngészőnek, és fogadja a kérdéseket.
+
 ```bash
 npm install express
 ```
@@ -163,9 +165,9 @@ app.listen(3000, '127.0.0.1', (error) => {
 })
 ```
 
-### 2.3. lépés: A `start` parancs hozzáadása
+### 2.3. lépés: A `start` script hozzáadása
 
-A `package.json` fájlban cseréld le a `scripts` részt:
+A `package.json` fájlban add hozzá a `start` sort a `scripts` részhez:
 
 ```json
 "scripts": {

@@ -105,16 +105,15 @@ for (const { number, title, source } of sources) {
 }
 ```
 
-### Step 2.3: Add the commands
+### Step 2.3: Add the `ask` script
 
-In `package.json`, replace `scripts`:
+In `package.json`, add `ask` to `scripts`:
 
 ```json
 "scripts": {
   "ingest": "node --env-file=.env src/ingest.js",
   "search": "node --env-file=.env src/search.js",
-  "ask": "node --env-file=.env src/ask.js",
-  "check": "node --env-file=.env src/check.js"
+  "ask": "node --env-file=.env src/ask.js"
 },
 ```
 
@@ -222,6 +221,17 @@ process.exitCode = passed === cases.length ? 0 : 1
 ```
 
 ### Step 4.2: Run it
+
+In `package.json`, add `check` to `scripts`:
+
+```json
+"scripts": {
+  "ingest": "node --env-file=.env src/ingest.js",
+  "search": "node --env-file=.env src/search.js",
+  "ask": "node --env-file=.env src/ask.js",
+  "check": "node --env-file=.env src/check.js"
+},
+```
 
 ```bash
 npm run check

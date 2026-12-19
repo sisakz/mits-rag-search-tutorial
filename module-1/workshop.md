@@ -22,36 +22,34 @@ Copy the [`assets/knowledge`](./assets/knowledge) folder of this module into you
 
 ### Step 1.3: Create `package.json`
 
-```json
-{
-  "name": "knowledge-search",
-  "version": "1.0.0",
-  "private": true,
-  "type": "module",
-  "engines": {
-    "node": ">=22"
-  },
-  "scripts": {
-    "ingest": "node --env-file=.env src/ingest.js",
-    "search": "node --env-file=.env src/search.js"
-  },
-  "dependencies": {
-    "@lancedb/lancedb": "^0.42.1",
-    "openai": "^7.79.0"
-  }
-}
+```bash
+npm init -y
 ```
 
-`--env-file=.env` loads your settings, so no extra package is needed.
+`package.json` describes your project: its name, its commands and the packages it needs. `-y` accepts the default answers.
+
+Open the file and change the value of `type` to `module`:
+
+```json
+"type": "module"
+```
+
+Now Node.js understands `import` and `export`, which all files in this course use. The default, `commonjs`, is the older `require()` style.
+
+> **Verify:** `npm pkg get type` prints `"module"`. If your npm version did not create a `type` line, run `npm pkg set type=module` to add it.
 
 ### Step 1.4: Install the packages
 
+You need two packages:
+
+- `openai` sends your texts and questions to the models. Gemini and Ollama both accept the OpenAI request format, so one package works for both.
+- `@lancedb/lancedb` is the vector database. It stores the vectors and finds the closest ones. Its data is in a folder, so there is no server to run.
+
 ```bash
-npm install
+npm install openai @lancedb/lancedb
 ```
 
-- `openai` talks to the models. Gemini and Ollama both accept the same request format, so one client works for both.
-- `@lancedb/lancedb` is the vector database. It stores its data in a folder, so there is no server to run.
+npm downloads them into `node_modules` and adds them to `dependencies` in `package.json`.
 
 > **Verify:** `npm ls` lists both packages. Warnings about install scripts can be ignored.
 
@@ -223,6 +221,8 @@ The prefixes (`title: ... | text: ...` and `task: search result | query: ...`) a
 node --env-file=.env -e "import('./src/llm.js').then(async m => console.log((await m.embedQuery('When are you open?')).slice(0, 5)))"
 ```
 
+`--env-file=.env` loads your settings from `.env`, so no extra package is needed.
+
 > **Verify:** You see five numbers: the start of your first vector.
 
 | Problem | Fix |
@@ -293,6 +293,16 @@ console.log(`Saved ${rows.length} chunks, ${rows[0].vector.length} numbers per v
 
 ### Step 5.3: Build the index
 
+A script is a short name for a longer command. In `package.json`, replace the sample `test` script with `ingest`:
+
+```json
+"scripts": {
+  "ingest": "node --env-file=.env src/ingest.js"
+},
+```
+
+Run it:
+
 ```bash
 npm run ingest
 ```
@@ -314,6 +324,17 @@ for (const { distance, title, source } of results) {
 ```
 
 ### Step 5.5: Search
+
+Add the `search` script. Mind the comma after the `ingest` line:
+
+```json
+"scripts": {
+  "ingest": "node --env-file=.env src/ingest.js",
+  "search": "node --env-file=.env src/search.js"
+},
+```
+
+Run it with a question:
 
 ```bash
 npm run search "Can I bring a friend?"

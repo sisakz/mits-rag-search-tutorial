@@ -144,6 +144,8 @@ summary {
 
 ### Step 2.1: Install Express
 
+`express` is a small web server package. It sends your page to the browser and receives the questions.
+
 ```bash
 npm install express
 ```
@@ -163,9 +165,9 @@ app.listen(3000, '127.0.0.1', (error) => {
 })
 ```
 
-### Step 2.3: Add the `start` command
+### Step 2.3: Add the `start` script
 
-In `package.json`, replace `scripts`:
+In `package.json`, add `start` to `scripts`:
 
 ```json
 "scripts": {
