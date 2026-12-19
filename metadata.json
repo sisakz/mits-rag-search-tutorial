@@ -2,7 +2,7 @@
   "name": "RAG Search Tutorial",
   "displayName": "MITS RAG Search Mini Course",
   "description": "Build a working question-answering search over your own documents in about 3 hours: chunk and embed Markdown files, search them with a vector database, and get cited answers that take their facts only from your sources. Works with Google Gemini or a local Ollama model.",
-  "url": "https://github.com/marketable-it-skills/mits-rag-search-tutorial",
+  "url": "https://github.com/sisakz/mits-rag-search-tutorial",
   "skillDomainIds": [
     1
   ],
