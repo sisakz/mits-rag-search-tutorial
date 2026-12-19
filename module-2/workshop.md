@@ -12,14 +12,16 @@ Get short, cited answers from the knowledge base, and a refusal when it has no a
 
 ### Step 1.1: Extend `src/llm.js`
 
-Replace the file. New: the fourth line with two settings, and the `chat()` function at the end.
+Replace the file. New: the line with `CHAT_MODEL` and `REASONING_EFFORT`, and the `chat()` function at the end.
 
 ```js
 import OpenAI from 'openai'
 
+// The settings from your .env file.
 const { LLM_BASE_URL, LLM_API_KEY, EMBED_MODEL, EMBED_BASE_URL, EMBED_API_KEY } = process.env
 const { CHAT_MODEL, REASONING_EFFORT } = process.env
 
+// Creates a client: the object that sends requests to one provider.
 // maxRetries: waits and retries when the free tier answers "429 Too Many Requests"
 const connect = (baseURL, apiKey) => new OpenAI({ baseURL, apiKey, maxRetries: 5 })
 
@@ -33,7 +35,7 @@ async function embed(input) {
   return response.data[0].embedding
 }
 
-// The prefixes tell the embedding model which side of the search it is looking at.
+// The prefix tells the model whether the text is a document or a question.
 export const embedDocument = ({ title, text }) => embed(`title: ${title} | text: ${text}`)
 export const embedQuery = (question) => embed(`task: search result | query: ${question}`)
 

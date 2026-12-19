@@ -1,6 +1,7 @@
 import { embedQuery } from './llm.js'
 import { searchChunks } from './store.js'
 
+// Everything after the command is the question.
 const question = process.argv.slice(2).join(' ')
 const results = await searchChunks(await embedQuery(question))
 

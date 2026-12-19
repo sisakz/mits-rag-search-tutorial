@@ -12,14 +12,16 @@ Kapj rövid, forráshivatkozásos válaszokat a tudásbázisból, és elutasít�
 
 ### 1.1. lépés: Az `src/llm.js` bővítése
 
-Cseréld le a fájl tartalmát. Ami új: a negyedik sor két beállítással, és a `chat()` függvény a végén.
+Cseréld le a fájl tartalmát. Ami új: a `CHAT_MODEL` és a `REASONING_EFFORT` sora, és a `chat()` függvény a végén.
 
 ```js
 import OpenAI from 'openai'
 
+// The settings from your .env file.
 const { LLM_BASE_URL, LLM_API_KEY, EMBED_MODEL, EMBED_BASE_URL, EMBED_API_KEY } = process.env
 const { CHAT_MODEL, REASONING_EFFORT } = process.env
 
+// Creates a client: the object that sends requests to one provider.
 // maxRetries: waits and retries when the free tier answers "429 Too Many Requests"
 const connect = (baseURL, apiKey) => new OpenAI({ baseURL, apiKey, maxRetries: 5 })
 
@@ -33,7 +35,7 @@ async function embed(input) {
   return response.data[0].embedding
 }
 
-// The prefixes tell the embedding model which side of the search it is looking at.
+// The prefix tells the model whether the text is a document or a question.
 export const embedDocument = ({ title, text }) => embed(`title: ${title} | text: ${text}`)
 export const embedQuery = (question) => embed(`task: search result | query: ${question}`)
 

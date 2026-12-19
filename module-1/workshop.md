@@ -59,7 +59,7 @@ npm downloads them into `node_modules` and adds them to `dependencies` in `packa
 
 ### Step 2.1: Protect your key first
 
-Create `.gitignore`:
+Create `.gitignore`. Git skips everything listed in it:
 
 ```text
 node_modules/
@@ -67,7 +67,11 @@ data/
 .env
 ```
 
+`.env` will hold your secret key, so it must never get into Git. The other two folders can be created again at any time.
+
 ### Step 2.2: Create `.env.example`
+
+This file lists the settings of the app, without a real key. Lines that start with `#` are switched off.
 
 ```text
 # Copy this file to .env and keep ONE of the two options active.
@@ -91,11 +95,21 @@ EMBED_MODEL=gemini-embedding-2
 # EMBED_API_KEY=paste-your-second-key-here
 ```
 
+- `LLM_BASE_URL`: the address of the model provider
+- `LLM_API_KEY`: your personal key for that provider
+- `CHAT_MODEL`: the model that writes the answers, used from Module 2
+- `EMBED_MODEL`: the model that turns text into vectors
+- `REASONING_EFFORT`: `none` tells the local model to answer without a long thinking phase
+
+The models are named only here, so you can swap them later without changing the code.
+
 ### Step 2.3: Create `.env`
 
 ```bash
 cp .env.example .env
 ```
+
+`.env` is your own copy with the real key. It stays on your computer.
 
 Now follow **one** of the two options.
 
@@ -157,13 +171,24 @@ A whole document covers many topics. A single section covers one, so it is easie
 
 ### Step 3.1: Create `src/chunk.js`
 
+This function gets the text of one Markdown file and cuts it at the `##` headings. It returns a list of chunks, each with three fields:
+
+- `source`: the file name, so an answer can show where it comes from
+- `title`: the document title and the section heading together
+- `text`: the text of the section
+
 ```js
 // Splits one Markdown document into chunks: one chunk per "## " section.
 export function chunkMarkdown(markdown, source) {
+  // Cut the text at every line that starts with "## " (after unifying Windows line endings).
+  // The first piece is the part above the first section, the others are the sections.
   const [intro, ...sections] = markdown.replaceAll('\r\n', '\n').split(/^## /m)
+
+  // The document title is the "# " line. If there is none, use the file name.
   const title = intro.match(/^# (.+)$/m)?.[1].trim() ?? source
 
   return sections.map((section) => {
+    // The first line of a section is its heading, the rest is its text.
     const [heading, ...body] = section.split('\n')
     return {
       source,
@@ -178,6 +203,8 @@ The document title stays with each chunk. Without it, a section called "Booking"
 
 ### Step 3.2: Try it
 
+`node -e` runs a line of code without a file. Here it calls your function with a tiny document:
+
 ```bash
 node -e "import('./src/chunk.js').then(m => console.log(m.chunkMarkdown('# Tools\n\n## Loans\n\nFive days.', 'tools.md')))"
 ```
@@ -190,11 +217,18 @@ node -e "import('./src/chunk.js').then(m => console.log(m.chunkMarkdown('# Tools
 
 ### Step 4.1: Create `src/llm.js`
 
+An embedding model turns a text into a vector: a long list of numbers that describes its meaning. This file is the only one that talks to the model provider. It offers two functions:
+
+- `embedDocument`: makes a vector from a chunk
+- `embedQuery`: makes a vector from a question
+
 ```js
 import OpenAI from 'openai'
 
+// The settings from your .env file.
 const { LLM_BASE_URL, LLM_API_KEY, EMBED_MODEL, EMBED_BASE_URL, EMBED_API_KEY } = process.env
 
+// Creates a client: the object that sends requests to one provider.
 // maxRetries: waits and retries when the free tier answers "429 Too Many Requests"
 const connect = (baseURL, apiKey) => new OpenAI({ baseURL, apiKey, maxRetries: 5 })
 
@@ -208,7 +242,7 @@ async function embed(input) {
   return response.data[0].embedding
 }
 
-// The prefixes tell the embedding model which side of the search it is looking at.
+// The prefix tells the model whether the text is a document or a question.
 export const embedDocument = ({ title, text }) => embed(`title: ${title} | text: ${text}`)
 export const embedQuery = (question) => embed(`task: search result | query: ${question}`)
 ```
@@ -236,28 +270,37 @@ node --env-file=.env -e "import('./src/llm.js').then(async m => console.log((awa
 
 ## Task 5: Build and Search the Index
 
+The index is the table that holds all chunks with their vectors. Every search uses it. You build it once, and again whenever your documents change. You need three small files: one for the database, one to build the index, and one to search it.
+
 ### Step 5.1: Create `src/store.js`
+
+This file handles the vector database. `saveChunks` stores the chunks, and `searchChunks` finds the four closest ones to a vector.
 
 ```js
 import { connect } from '@lancedb/lancedb'
 
 // Vectors from different embedding models cannot be compared,
-// so every model gets its own table.
+// so every model gets its own table, for example "chunks_gemini_embedding_2".
 const TABLE = `chunks_${process.env.EMBED_MODEL.replace(/[^a-zA-Z0-9]/g, '_')}`
 
+// Opens the database in the "data" folder. The folder is created if needed.
 const db = await connect('data')
 
+// Saves all chunks. "overwrite" replaces the table from the previous run.
 export async function saveChunks(rows) {
   await db.createTable(TABLE, rows, { mode: 'overwrite' })
 }
 
+// Returns the chunks whose vectors are closest to the given vector.
 export async function searchChunks(vector, limit = 4) {
   const tables = await db.tableNames()
   if (!tables.includes(TABLE)) {
     throw new Error('No index for this embedding model yet. Run "npm run ingest" first.')
   }
   const table = await db.openTable(TABLE)
+  // "cosine" compares the direction of two vectors: 0 means the same direction.
   const rows = await table.vectorSearch(vector).distanceType('cosine').limit(limit).toArray()
+  // Keep only the fields we need, without the long vector.
   return rows.map(({ source, title, text, _distance }) => ({
     source,
     title,
@@ -268,6 +311,13 @@ export async function searchChunks(vector, limit = 4) {
 ```
 
 ### Step 5.2: Create `src/ingest.js`
+
+This program builds the index. It connects the parts you have so far:
+
+1. Read every `.md` file in `knowledge`.
+2. Split it into chunks.
+3. Make a vector from each chunk.
+4. Save everything in the database.
 
 ```js
 import { readdir, readFile } from 'node:fs/promises'
@@ -282,6 +332,7 @@ for (const file of files) {
   const chunks = chunkMarkdown(await readFile(`knowledge/${file}`, 'utf8'), file)
   // One request per chunk: gemini-embedding-2 merges a list of texts into ONE vector.
   for (const chunk of chunks) {
+    // One row = source, title, text and the vector.
     rows.push({ ...chunk, vector: await embedDocument(chunk) })
   }
   console.log(`${file}: ${chunks.length} chunks`)
@@ -311,10 +362,13 @@ npm run ingest
 
 ### Step 5.4: Create `src/search.js`
 
+This program turns your question into a vector, finds the closest chunks, and prints them with their distance.
+
 ```js
 import { embedQuery } from './llm.js'
 import { searchChunks } from './store.js'
 
+// Everything after the command is the question.
 const question = process.argv.slice(2).join(' ')
 const results = await searchChunks(await embedQuery(question))
 

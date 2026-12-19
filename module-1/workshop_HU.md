@@ -59,7 +59,7 @@ Az npm letölti őket a `node_modules` mappába, és felveszi őket a `package.j
 
 ### 2.1. lépés: Először védd meg a kulcsodat
 
-Hozd létre a `.gitignore` fájlt:
+Hozd létre a `.gitignore` fájlt. A Git mindent kihagy, ami ebben szerepel:
 
 ```text
 node_modules/
@@ -67,7 +67,11 @@ data/
 .env
 ```
 
+A `.env` fájlban lesz a titkos kulcsod, ezért soha nem kerülhet be a Gitbe. A másik két mappa bármikor újra létrehozható.
+
 ### 2.2. lépés: A `.env.example` létrehozása
+
+Ez a fájl az alkalmazás beállításait sorolja fel, valódi kulcs nélkül. A `#` jellel kezdődő sorok ki vannak kapcsolva.
 
 ```text
 # Copy this file to .env and keep ONE of the two options active.
@@ -91,11 +95,21 @@ EMBED_MODEL=gemini-embedding-2
 # EMBED_API_KEY=paste-your-second-key-here
 ```
 
+- `LLM_BASE_URL`: a modellszolgáltató címe
+- `LLM_API_KEY`: a személyes kulcsod ehhez a szolgáltatóhoz
+- `CHAT_MODEL`: a válaszokat író modell, a 2. modultól használod
+- `EMBED_MODEL`: a szöveget vektorrá alakító modell
+- `REASONING_EFFORT`: a `none` érték hatására a helyi modell hosszas gondolkodás nélkül válaszol
+
+A modellek neve csak itt szerepel, így később a kód módosítása nélkül cserélheted őket.
+
 ### 2.3. lépés: A `.env` létrehozása
 
 ```bash
 cp .env.example .env
 ```
+
+A `.env` a saját példányod a valódi kulccsal. Ez a gépeden marad.
 
 Innen kövesd a két lehetőség **egyikét**.
 
@@ -157,13 +171,24 @@ Egy teljes dokumentum sok témáról szól. Egy szakasz csak egyről, ezért kö
 
 ### 3.1. lépés: Az `src/chunk.js` létrehozása
 
+Ez a függvény egy Markdown-fájl szövegét kapja meg, és a `##` címsoroknál feldarabolja. Szövegrészek listáját adja vissza, mindegyikben három mezővel:
+
+- `source`: a fájl neve, hogy a válasz meg tudja mutatni, honnan származik
+- `title`: a dokumentum címe és a szakasz címe együtt
+- `text`: a szakasz szövege
+
 ```js
 // Splits one Markdown document into chunks: one chunk per "## " section.
 export function chunkMarkdown(markdown, source) {
+  // Cut the text at every line that starts with "## " (after unifying Windows line endings).
+  // The first piece is the part above the first section, the others are the sections.
   const [intro, ...sections] = markdown.replaceAll('\r\n', '\n').split(/^## /m)
+
+  // The document title is the "# " line. If there is none, use the file name.
   const title = intro.match(/^# (.+)$/m)?.[1].trim() ?? source
 
   return sections.map((section) => {
+    // The first line of a section is its heading, the rest is its text.
     const [heading, ...body] = section.split('\n')
     return {
       source,
@@ -178,6 +203,8 @@ A dokumentum címe minden szövegrésznél megmarad. Enélkül a „Booking” (
 
 ### 3.2. lépés: Próbáld ki
 
+A `node -e` fájl nélkül futtat egy sor kódot. Itt egy apró dokumentummal hívja meg a függvényedet:
+
 ```bash
 node -e "import('./src/chunk.js').then(m => console.log(m.chunkMarkdown('# Tools\n\n## Loans\n\nFive days.', 'tools.md')))"
 ```
@@ -190,11 +217,18 @@ node -e "import('./src/chunk.js').then(m => console.log(m.chunkMarkdown('# Tools
 
 ### 4.1. lépés: Az `src/llm.js` létrehozása
 
+Az embeddingmodell vektorrá alakítja a szöveget: ez egy hosszú számsor, amely a szöveg jelentését írja le. Csak ez a fájl kommunikál a modellszolgáltatóval. Két függvényt ad:
+
+- `embedDocument`: egy szövegrészből készít vektort
+- `embedQuery`: egy kérdésből készít vektort
+
 ```js
 import OpenAI from 'openai'
 
+// The settings from your .env file.
 const { LLM_BASE_URL, LLM_API_KEY, EMBED_MODEL, EMBED_BASE_URL, EMBED_API_KEY } = process.env
 
+// Creates a client: the object that sends requests to one provider.
 // maxRetries: waits and retries when the free tier answers "429 Too Many Requests"
 const connect = (baseURL, apiKey) => new OpenAI({ baseURL, apiKey, maxRetries: 5 })
 
@@ -208,7 +242,7 @@ async function embed(input) {
   return response.data[0].embedding
 }
 
-// The prefixes tell the embedding model which side of the search it is looking at.
+// The prefix tells the model whether the text is a document or a question.
 export const embedDocument = ({ title, text }) => embed(`title: ${title} | text: ${text}`)
 export const embedQuery = (question) => embed(`task: search result | query: ${question}`)
 ```
@@ -236,28 +270,37 @@ Az `--env-file=.env` betölti a beállításaidat a `.env` fájlból, így ehhez
 
 ## 5. feladat: Az index felépítése és a keresés
 
+Az index az a tábla, amely az összes szövegrészt és a vektorukat tárolja. Minden keresés ezt használja. Egyszer építed fel, majd újra, ha változnak a dokumentumaid. Három kis fájl kell hozzá: egy az adatbázishoz, egy az index felépítéséhez és egy a kereséshez.
+
 ### 5.1. lépés: Az `src/store.js` létrehozása
+
+Ez a fájl kezeli a vektoradatbázist. A `saveChunks` elmenti a szövegrészeket, a `searchChunks` pedig megkeresi az adott vektorhoz legközelebbi négyet.
 
 ```js
 import { connect } from '@lancedb/lancedb'
 
 // Vectors from different embedding models cannot be compared,
-// so every model gets its own table.
+// so every model gets its own table, for example "chunks_gemini_embedding_2".
 const TABLE = `chunks_${process.env.EMBED_MODEL.replace(/[^a-zA-Z0-9]/g, '_')}`
 
+// Opens the database in the "data" folder. The folder is created if needed.
 const db = await connect('data')
 
+// Saves all chunks. "overwrite" replaces the table from the previous run.
 export async function saveChunks(rows) {
   await db.createTable(TABLE, rows, { mode: 'overwrite' })
 }
 
+// Returns the chunks whose vectors are closest to the given vector.
 export async function searchChunks(vector, limit = 4) {
   const tables = await db.tableNames()
   if (!tables.includes(TABLE)) {
     throw new Error('No index for this embedding model yet. Run "npm run ingest" first.')
   }
   const table = await db.openTable(TABLE)
+  // "cosine" compares the direction of two vectors: 0 means the same direction.
   const rows = await table.vectorSearch(vector).distanceType('cosine').limit(limit).toArray()
+  // Keep only the fields we need, without the long vector.
   return rows.map(({ source, title, text, _distance }) => ({
     source,
     title,
@@ -268,6 +311,13 @@ export async function searchChunks(vector, limit = 4) {
 ```
 
 ### 5.2. lépés: Az `src/ingest.js` létrehozása
+
+Ez a program építi fel az indexet. Az eddig elkészült részeket kapcsolja össze:
+
+1. Beolvassa a `knowledge` mappa minden `.md` fájlját.
+2. Szövegrészekre bontja őket.
+3. Minden szövegrészből vektort készít.
+4. Mindent elment az adatbázisba.
 
 ```js
 import { readdir, readFile } from 'node:fs/promises'
@@ -282,6 +332,7 @@ for (const file of files) {
   const chunks = chunkMarkdown(await readFile(`knowledge/${file}`, 'utf8'), file)
   // One request per chunk: gemini-embedding-2 merges a list of texts into ONE vector.
   for (const chunk of chunks) {
+    // One row = source, title, text and the vector.
     rows.push({ ...chunk, vector: await embedDocument(chunk) })
   }
   console.log(`${file}: ${chunks.length} chunks`)
@@ -311,10 +362,13 @@ npm run ingest
 
 ### 5.4. lépés: Az `src/search.js` létrehozása
 
+Ez a program vektorrá alakítja a kérdésedet, megkeresi a legközelebbi szövegrészeket, és kiírja őket a távolságukkal együtt.
+
 ```js
 import { embedQuery } from './llm.js'
 import { searchChunks } from './store.js'
 
+// Everything after the command is the question.
 const question = process.argv.slice(2).join(' ')
 const results = await searchChunks(await embedQuery(question))
 

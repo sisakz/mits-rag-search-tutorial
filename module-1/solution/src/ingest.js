@@ -10,6 +10,7 @@ for (const file of files) {
   const chunks = chunkMarkdown(await readFile(`knowledge/${file}`, 'utf8'), file)
   // One request per chunk: gemini-embedding-2 merges a list of texts into ONE vector.
   for (const chunk of chunks) {
+    // One row = source, title, text and the vector.
     rows.push({ ...chunk, vector: await embedDocument(chunk) })
   }
   console.log(`${file}: ${chunks.length} chunks`)
