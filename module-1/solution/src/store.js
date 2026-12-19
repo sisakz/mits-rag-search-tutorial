@@ -14,7 +14,8 @@ export async function saveChunks(rows) {
 
 // Returns the chunks whose vectors are closest to the given vector.
 export async function searchChunks(vector, limit = 4) {
-  const tables = await db.tableNames()
+  // listTables() gives the names one by one, Array.fromAsync collects them in an array.
+  const tables = await Array.fromAsync(db.listTables())
   if (!tables.includes(TABLE)) {
     throw new Error('No index for this embedding model yet. Run "npm run ingest" first.')
   }
