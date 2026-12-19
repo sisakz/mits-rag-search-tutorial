@@ -257,7 +257,9 @@ node --env-file=.env -e "import('./src/llm.js').then(async m => console.log((awa
 
 `--env-file=.env` loads your settings from `.env`, so no extra package is needed.
 
-> **Verify:** You see five numbers: the start of your first vector.
+> **Verify:** You see five numbers: the start of your first vector. Your numbers look similar to `0.0149` or `-0.0007`.
+
+The command prints only the first five numbers. The whole vector is much longer: 3072 numbers with `gemini-embedding-2`, 768 with `embeddinggemma`. A single number has no meaning that you could read. What counts is the direction of the whole vector: texts with a similar meaning point in a similar direction. The search in Task 5 compares exactly this.
 
 | Problem | Fix |
 | --- | --- |

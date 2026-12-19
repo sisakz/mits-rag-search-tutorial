@@ -257,7 +257,9 @@ node --env-file=.env -e "import('./src/llm.js').then(async m => console.log((awa
 
 Az `--env-file=.env` betölti a beállításaidat a `.env` fájlból, így ehhez nem kell külön csomag.
 
-> **Ellenőrzés:** Öt számot látsz: ez az első vektorod eleje.
+> **Ellenőrzés:** Öt számot látsz: ez az első vektorod eleje. A számaid ilyesmik: `0.0149` vagy `-0.0007`.
+
+A parancs csak az első öt számot írja ki. A teljes vektor ennél jóval hosszabb: a `gemini-embedding-2` modellnél 3072, az `embeddinggemma` modellnél 768 számból áll. Egyetlen számnak nincs kiolvasható jelentése. A teljes vektor iránya számít: a hasonló jelentésű szövegek vektora hasonló irányba mutat. Az 5. feladatban a keresés pontosan ezt hasonlítja össze.
 
 | Probléma | Megoldás |
 | --- | --- |
