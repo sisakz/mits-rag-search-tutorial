@@ -1,0 +1,21 @@
+{
+  "name": "knowledge-search",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "ingest": "node --env-file=.env src/ingest.js",
+    "search": "node --env-file=.env src/search.js",
+    "ask": "node --env-file=.env src/ask.js",
+    "check": "node --env-file=.env src/check.js",
+    "start": "node --env-file=.env src/server.js"
+  },
+  "dependencies": {
+    "@lancedb/lancedb": "^0.42.1",
+    "express": "^5.3.0",
+    "openai": "^7.79.0"
+  }
+}

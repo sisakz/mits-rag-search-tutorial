@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Harbor Lane Makerspace: Ask us</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Ask Harbor Lane Makerspace</h1>
+
+      <form id="ask-form">
+        <label for="question">Your question</label>
+        <div class="row">
+          <input id="question" type="search" maxlength="500" required autofocus
+            placeholder="Can I cut PVC with the laser?" />
+          <button>Ask</button>
+        </div>
+      </form>
+
+      <p id="answer" role="status"></p>
+
+      <section id="sources" hidden>
+        <h2>Sources</h2>
+        <div id="source-list"></div>
+      </section>
+    </main>
+  </body>
+</html>
