@@ -16,9 +16,22 @@ cd knowledge-search
 mkdir src
 ```
 
-### 1.2. lépés: A tudásbázis hozzáadása
+### 1.2. lépés: Másold be a tudásbázist a projektedbe
 
-Másold a modul [`assets/knowledge`](./assets/knowledge) mappáját a projektedbe. Nyiss meg egy-két fájlt: mindegyikben egy `#` cím és több `##` szakasz van.
+Az alkalmazás hat mintadokumentum alapján válaszol. Ezeket a kurzus [`module-1/assets/knowledge`](./assets/knowledge) mappájában találod.
+
+1. Töltsd le a [kurzus repositoryját](https://github.com/sisakz/mits-rag-search-tutorial): kattints a **Code**, majd a **Download ZIP** gombra, és csomagold ki a fájlt. Ha már megvan a gépeden, ezt hagyd ki.
+2. Másold át a teljes `knowledge` mappát a `module-1/assets` mappából a `knowledge-search` mappádba, az `src` mellé.
+
+Ellenőrizd az eredményt a projektmappádból:
+
+```bash
+ls knowledge
+```
+
+> **Ellenőrzés:** Hat `.md` fájlt látsz, például ezt: `membership.md`.
+
+Nyiss meg közülük egyet-kettőt: mindegyikben egy `#` cím és több `##` szakasz van.
 
 ### 1.3. lépés: A `package.json` létrehozása
 

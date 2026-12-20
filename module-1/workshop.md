@@ -16,9 +16,22 @@ cd knowledge-search
 mkdir src
 ```
 
-### Step 1.2: Add the knowledge base
+### Step 1.2: Copy the knowledge base into your project
 
-Copy the [`assets/knowledge`](./assets/knowledge) folder of this module into your project. Open one or two files: each has one `#` title and several `##` sections.
+The app answers from six sample documents. They are in the [`module-1/assets/knowledge`](./assets/knowledge) folder of the course.
+
+1. Download the [course repository](https://github.com/sisakz/mits-rag-search-tutorial): click **Code**, then **Download ZIP**, and extract it. Skip this if you already have it on your computer.
+2. Copy the whole `knowledge` folder from `module-1/assets` into your `knowledge-search` folder, next to `src`.
+
+Check the result from your project folder:
+
+```bash
+ls knowledge
+```
+
+> **Verify:** You see six `.md` files, for example `membership.md`.
+
+Open one or two of them: each has one `#` title and several `##` sections.
 
 ### Step 1.3: Create `package.json`
 
